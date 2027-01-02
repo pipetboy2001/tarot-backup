@@ -6,7 +6,7 @@ Un lugar para registrar las tiradas de tarot que ya hiciste — con quién, qué
 
 ## Qué hace
 
-- **Historial de lecturas**: guardá persona, pregunta, cartas (derecho/invertidas) y la interpretación. Filtrá por persona.
+- **Historial de lecturas**: guardá persona, pregunta, cartas (derecho/invertidas), el nombre de cada posición ("Pasado", "Presente"...) y la interpretación. Filtrá por persona.
 - **Numerología**: calcula el arcano personal (fecha de nacimiento) y el arcano anual (día y mes de nacimiento + año), con la suma paso a paso.
 - **Links para compartir**: cada lectura tiene una página pública de solo lectura (`/r/[id]`), con buena preview al pegarla en WhatsApp/Discord (imagen, título y descripción generados por lectura).
 - **Acceso por invitación**: login sin contraseña (magic link por correo), restringido a una lista de correos permitidos que gestiona el admin.

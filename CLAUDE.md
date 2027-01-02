@@ -35,6 +35,7 @@ This is a Spanish-language tarot reading app (Next.js App Router, JS/JSX not TS)
 
 ### Reading/synthesis domain logic (`lib/reading.js`, `data/cards.js`, `data/connectors.js`)
 - `data/cards.js` is the static 78-card deck (name, keywords, meaning, image). Card art lives in `public/cards/<slug>.webp` (public-domain 1909 Rider-Waite-Smith); `proxy.js` excludes `/cards/` from auth so shared links can show it.
+- `data/spreads.js` lists the preset spreads (position names) offered in the reading form. Names are stored per reading in `readings.positions`, parallel to `cards`; `NULL` when unnamed.
 - `drawCards(n)` shuffles and draws `n` unique cards; `combineCards(drawn)` stitches a Spanish narrative synthesis by picking a connector template (from `data/connectors.js`) for each adjacent card pair, always ending with a sentence starting `"En conjunto, "`. Cards with `reversed: true` are narrated as blocked/excessive. `syncSynthesis` regenerates that text when cards change in the form, but never overwrites hand-written text.
 - `lib/synthesisDisplay.js`'s `splitSynthesis(text)` relies on that `"En conjunto, "` marker to split a stored synthesis back into per-pair breakdown + final summary for display. Free-text/AI-authored synthesis without the marker renders as summary-only with no breakdown — this is intentional, not a bug.
 

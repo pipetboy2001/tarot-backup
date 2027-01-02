@@ -66,3 +66,7 @@ CREATE TABLE IF NOT EXISTS readings
 -- Fecha en que ocurrió la lectura (distinta de created_at); opcional porque
 -- no siempre se sabe para lecturas antiguas cargadas a mano.
 ALTER TABLE readings ADD COLUMN IF NOT EXISTS reading_date DATE;
+
+-- Nombre de cada posición ("Pasado", "Presente"...), en el mismo orden que
+-- `cards`; "" en las que no tienen nombre y NULL si ninguna lo tiene.
+ALTER TABLE readings ADD COLUMN IF NOT EXISTS positions JSONB;

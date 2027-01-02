@@ -6,6 +6,7 @@ import { syncSynthesis, runSelfChecks } from "../lib/reading";
 import { formatReadingDate } from "../lib/readingDate";
 import { splitSynthesis } from "../lib/synthesisDisplay";
 import cards from "../data/cards";
+import spreads from "../data/spreads";
 import { saveReading, fetchReadings, updateReading, deleteReading } from "../lib/historyStore";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -128,7 +129,7 @@ const CARD_CATEGORIES = [
   { label: "Oros", filter: (c) => c.name.endsWith(" de Oros") },
 ];
 
-function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) {
+function CardSlotSelect({ index, value, reversed, position, onChange, onReversedChange, onPositionChange }) {
   const [category, setCategory] = useState("Todas");
   const chosen = cards.find((c) => String(c.id) === value);
   const options = cards.filter(CARD_CATEGORIES.find((c) => c.label === category).filter);
@@ -145,6 +146,13 @@ function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) 
         <div className="h-16 w-12 shrink-0 rounded border border-dashed border-border" />
       )}
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <Input
+          value={position}
+          onChange={(e) => onPositionChange(e.target.value)}
+          placeholder={`Posición ${index + 1} (opcional)`}
+          aria-label={`Nombre de la posición ${index + 1}`}
+          maxLength={40}
+        />
         <div className="flex gap-1.5">
           <Select value={category} onValueChange={setCategory}>
             <SelectTrigger className="w-28 shrink-0" size="sm">
@@ -189,7 +197,18 @@ function CardSlotSelect({ index, value, reversed, onChange, onReversedChange }) 
 }
 
 function emptySlots(n) {
-  return Array.from({ length: n }, () => ({ id: "", reversed: false }));
+  return Array.from({ length: n }, () => ({ id: "", reversed: false, position: "" }));
+}
+
+const NO_POSITIONS = "Sin nombres";
+
+// Tirada que corresponde a los nombres actuales de las posiciones.
+function spreadName(slots) {
+  if (slots.every((s) => !s.position)) return NO_POSITIONS;
+  const match = spreads.find(
+    ({ positions }) => positions.length === slots.length && positions.every((p, i) => p === slots[i].position)
+  );
+  return match?.name ?? "Personalizada";
 }
 
 function cardLabel({ card, reversed }) {
@@ -276,7 +295,13 @@ function Historial({ isAdmin }) {
   }, []);
 
   function onReuse(r) {
-    setEditing({ person: r.person, question: r.question || "", cards: r.cards, synthesis: "" });
+    setEditing({
+      person: r.person,
+      question: r.question || "",
+      cards: r.cards,
+      positions: r.positions,
+      synthesis: "",
+    });
   }
 
   function onSaved(saved) {
@@ -395,7 +420,9 @@ function Historial({ isAdmin }) {
                       ) : (
                         <div className="h-40 w-28 rounded border border-dashed border-border" />
                       )}
-                      <span className="text-xs text-muted-foreground">#{i + 1}</span>
+                      <span className="max-w-28 text-xs text-muted-foreground wrap-break-word">
+                        {r.positions?.[i] || `#${i + 1}`}
+                      </span>
                       <span className="flex items-center gap-1 text-xs font-medium">
                         {entry.name}
                         {entry.reversed && <RotateCcw className="size-3 text-accent" aria-hidden="true" />}
@@ -484,19 +511,13 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
   const [question, setQuestion] = useState(reading?.question ?? "");
   const [date, setDate] = useState(reading?.reading_date ?? "");
   const initialSlots = (reading?.cards ?? [])
-    .map((raw) => {
-      const reversed = raw.endsWith(" (invertida)");
-      const name = reversed ? raw.slice(0, -" (invertida)".length) : raw;
-      const card = cards.find((c) => c.name === name);
-      return card ? { id: String(card.id), reversed } : null;
+    .map((raw, i) => {
+      const { card, reversed } = parseCardName(raw);
+      return card ? { id: String(card.id), reversed, position: reading.positions?.[i] ?? "" } : null;
     })
     .filter(Boolean);
   const [count, setCount] = useState(Math.max(1, initialSlots.length || 3));
-  const [slots, setSlots] = useState(() => {
-    const next = [...initialSlots];
-    while (next.length < count) next.push({ id: "", reversed: false });
-    return next;
-  });
+  const [slots, setSlots] = useState(() => [...initialSlots, ...emptySlots(count - initialSlots.length)]);
   const [synthesis, setSynthesis] = useState(reading?.synthesis ?? "");
   const [error, setError] = useState("");
 
@@ -508,9 +529,25 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
   function setCountAndResize(n) {
     const clamped = Math.min(Math.max(1, n), 10);
     setCount(clamped);
-    const next = slots.slice(0, clamped);
-    while (next.length < clamped) next.push({ id: "", reversed: false });
-    changeSlots(next);
+    changeSlots([...slots.slice(0, clamped), ...emptySlots(clamped - slots.length)]);
+  }
+
+  // Aplica los nombres de una tirada sin descartar cartas ya elegidas: si hay
+  // más cartas que posiciones, las que sobran quedan sin nombre.
+  function applySpread(name) {
+    const positions = spreads.find((s) => s.name === name)?.positions;
+    const used = slots.findLastIndex((s) => s.id) + 1;
+    const length = positions ? Math.max(positions.length, used) : slots.length;
+    setCount(length);
+    setSlots(
+      [...slots, ...emptySlots(length - slots.length)]
+        .slice(0, length)
+        .map((s, i) => ({ ...s, position: positions?.[i] ?? "" }))
+    );
+  }
+
+  function renamePosition(index, position) {
+    setSlots(slots.map((s, i) => (i === index ? { ...s, position } : s)));
   }
 
   function updateSlot(index, patch) {
@@ -521,16 +558,18 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
     e.preventDefault();
     setError("");
     const selectedCards = slots
-      .map((s) => ({ card: cards.find((c) => String(c.id) === s.id), reversed: s.reversed }))
+      .map((s) => ({ ...s, card: cards.find((c) => String(c.id) === s.id) }))
       .filter((s) => s.card);
     if (selectedCards.length === 0) {
       setError("Elige al menos una carta.");
       return;
     }
+    const positions = selectedCards.map((s) => s.position.trim());
     const payload = {
       person: person || "Sin nombre",
       question,
       cards: selectedCards.map(cardLabel),
+      positions: positions.some(Boolean) ? positions : null,
       synthesis,
       reading_date: date || null,
     };
@@ -576,6 +615,21 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
             </div>
           </div>
           <div className="field">
+            <Label>Tipo de tirada</Label>
+            <Select value={spreadName(slots)} onValueChange={applySpread}>
+              <SelectTrigger className="w-full">
+                <SelectValue>{(v) => v}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {[NO_POSITIONS, ...spreads.map((s) => s.name)].map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="field">
             <Label>Cartas</Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {slots.map((slot, i) => (
@@ -586,6 +640,8 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
                   reversed={slot.reversed}
                   onChange={(v) => updateSlot(i, { id: v })}
                   onReversedChange={(r) => updateSlot(i, { reversed: r })}
+                  position={slot.position}
+                  onPositionChange={(p) => renamePosition(i, p)}
                 />
               ))}
             </div>

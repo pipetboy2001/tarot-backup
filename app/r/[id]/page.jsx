@@ -14,7 +14,7 @@ export const instant = false;
 
 async function fetchReading(id) {
   const { rows } = await pool.query(
-    "SELECT person, question, cards, synthesis, reading_date, created_at FROM readings WHERE id = $1",
+    "SELECT person, question, cards, positions, synthesis, reading_date, created_at FROM readings WHERE id = $1",
     [id]
   );
   return rows[0];
@@ -89,7 +89,7 @@ export default async function SharedReadingPage({ params }) {
                 </div>
               )}
               <CardHeader>
-                <p className="text-xs text-muted-foreground">#{i + 1}</p>
+                <p className="text-xs text-muted-foreground">{reading.positions?.[i] || `#${i + 1}`}</p>
                 <CardTitle className="text-ring">
                   {card.name}
                   {card.reversed && (
