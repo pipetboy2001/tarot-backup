@@ -49,7 +49,8 @@ const ranks = [
 ];
 
 // Slugs de los 22 arcanos mayores en el mismo orden que `majors`, para armar
-// la URL de imagen (tarot.free aloja el arte en /static/cards/<slug>.webp).
+// la ruta de imagen (public/cards/<slug>.webp: Rider-Waite-Smith de 1909, de
+// dominio público, tomado de Wikimedia Commons).
 const majorSlugs = [
   "the-fool", "the-magician", "the-high-priestess", "the-empress", "the-emperor",
   "the-hierophant", "the-lovers", "the-chariot", "strength", "the-hermit",
@@ -57,7 +58,7 @@ const majorSlugs = [
   "the-devil", "the-tower", "the-star", "the-moon", "the-sun", "judgement", "the-world",
 ];
 
-const IMAGE_BASE = "https://tarot.free/static/cards";
+const IMAGE_BASE = "/cards";
 
 let id = 0;
 const cards = majors.map(([name, keywords, meaning], i) => ({
