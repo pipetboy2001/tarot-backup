@@ -4,6 +4,7 @@ import { useSession, signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { syncSynthesis, runSelfChecks } from "../lib/reading";
 import { formatReadingDate } from "../lib/readingDate";
+import { personKey, UNNAMED } from "../lib/people";
 import { splitSynthesis } from "../lib/synthesisDisplay";
 import cards from "../data/cards";
 import spreads from "../data/spreads";
@@ -18,6 +19,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Checkbox } from "../components/ui/checkbox";
 import { SynthesisBlocks } from "../components/synthesis-blocks";
 import { Numerologia } from "../components/numerologia";
+import { PersonProfile } from "../components/person-profile";
 import { LogoMark } from "../components/logo";
 import { CopyLinkButton } from "../components/copy-link-button";
 import {
@@ -287,6 +289,19 @@ function Historial({ isAdmin }) {
   const [lightbox, setLightbox] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [personFilter, setPersonFilter] = useState("");
+  const [profile, setProfile] = useState(null);
+
+  function openProfile(person) {
+    setPersonFilter("");
+    setProfile(person.trim());
+    window.scrollTo(0, 0);
+  }
+
+  function onRenamed(newName) {
+    const keys = [personKey(profile), personKey(newName)];
+    setReadings((prev) => prev.map((r) => (keys.includes(personKey(r.person)) ? { ...r, person: newName } : r)));
+    setProfile(newName);
+  }
 
   useEffect(() => {
     fetchReadings()
@@ -328,32 +343,50 @@ function Historial({ isAdmin }) {
   if (error) return <p className="text-destructive">{error}</p>;
   if (!readings) return <HistorialSkeleton />;
 
-  const filtered = personFilter
-    ? readings.filter((r) => r.person.toLowerCase().includes(personFilter.toLowerCase()))
-    : readings;
-  const personOptions = [...new Set(readings.map((r) => r.person))].sort();
+  let filtered = readings;
+  if (profile) {
+    const date = (r) => r.reading_date ?? r.created_at;
+    filtered = readings
+      .filter((r) => personKey(r.person) === personKey(profile))
+      .sort((a, b) => date(b).localeCompare(date(a)));
+  } else if (personFilter) {
+    filtered = readings.filter((r) => r.person.toLowerCase().includes(personFilter.toLowerCase()));
+  }
+  const personOptions = [...new Map(readings.map((r) => [personKey(r.person), r.person.trim()])).values()].sort();
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <Combobox items={personOptions} onInputValueChange={setPersonFilter}>
-          <ComboboxInput placeholder="Filtrar por persona..." className="max-w-xs" showClear />
-          <ComboboxContent>
-            <ComboboxEmpty>Sin coincidencias</ComboboxEmpty>
-            <ComboboxList>
-              <ComboboxCollection>
-                {(name) => <ComboboxItem key={name} value={name}>{name}</ComboboxItem>}
-              </ComboboxCollection>
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-        <Button onClick={() => setAdding(true)}>
-          <Plus />
-          Agregar lectura
-        </Button>
-      </div>
+      {profile ? (
+        <PersonProfile
+          name={profile}
+          readingCount={filtered.length}
+          isAdmin={isAdmin}
+          people={personOptions}
+          onBack={() => setProfile(null)}
+          onAdd={() => setEditing({ person: profile })}
+          onRenamed={onRenamed}
+        />
+      ) : (
+        <div className="flex gap-2">
+          <Combobox items={personOptions} onInputValueChange={setPersonFilter}>
+            <ComboboxInput placeholder="Filtrar por persona..." className="max-w-xs" showClear />
+            <ComboboxContent>
+              <ComboboxEmpty>Sin coincidencias</ComboboxEmpty>
+              <ComboboxList>
+                <ComboboxCollection>
+                  {(name) => <ComboboxItem key={name} value={name}>{name}</ComboboxItem>}
+                </ComboboxCollection>
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          <Button onClick={() => setAdding(true)}>
+            <Plus />
+            Agregar lectura
+          </Button>
+        </div>
+      )}
       {readings.length === 0 && <p className="text-muted-foreground">Todavía no hay lecturas guardadas.</p>}
-      {readings.length > 0 && filtered.length === 0 && (
+      {readings.length > 0 && filtered.length === 0 && !profile && (
         <p className="text-muted-foreground">Ninguna lectura coincide con "{personFilter}".</p>
       )}
       {filtered.map((r) => {
@@ -365,7 +398,18 @@ function Historial({ isAdmin }) {
             <CardContent className="pt-6">
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <strong>{r.person}</strong>
+                  {profile || personKey(r.person) === personKey(UNNAMED) ? (
+                    <strong>{r.person}</strong>
+                  ) : (
+                    <button
+                      type="button"
+                      title={`Ver ficha de ${r.person}`}
+                      onClick={() => openProfile(r.person)}
+                      className="font-bold underline decoration-primary/50 underline-offset-4 hover:text-primary"
+                    >
+                      {r.person}
+                    </button>
+                  )}
                   <Badge variant="secondary">{displayDate}</Badge>
                 </div>
                 <DropdownMenu>
@@ -469,6 +513,7 @@ function Historial({ isAdmin }) {
       {(editing || adding) && (
         <ReadingFormDialog
           reading={editing}
+          people={personOptions}
           onClose={() => {
             setEditing(null);
             setAdding(false);
@@ -505,7 +550,7 @@ function slotCards(slots) {
     .map((s) => ({ ...cards.find((c) => String(c.id) === s.id), reversed: s.reversed }));
 }
 
-function ReadingFormDialog({ reading, onClose, onSaved }) {
+function ReadingFormDialog({ reading, people, onClose, onSaved }) {
   const isNew = !reading?.id;
   const [person, setPerson] = useState(reading?.person ?? "");
   const [question, setQuestion] = useState(reading?.question ?? "");
@@ -566,7 +611,7 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
     }
     const positions = selectedCards.map((s) => s.position.trim());
     const payload = {
-      person: person || "Sin nombre",
+      person: person.trim() || UNNAMED,
       question,
       cards: selectedCards.map(cardLabel),
       positions: positions.some(Boolean) ? positions : null,
@@ -591,7 +636,12 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="field">
               <Label>Persona</Label>
-              <Input value={person} onChange={(e) => setPerson(e.target.value)} />
+              <Input list="people" value={person} onChange={(e) => setPerson(e.target.value)} />
+              <datalist id="people">
+                {people.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
             </div>
             <div className="field">
               <Label>Pregunta</Label>

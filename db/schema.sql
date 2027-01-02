@@ -70,3 +70,11 @@ ALTER TABLE readings ADD COLUMN IF NOT EXISTS reading_date DATE;
 -- Nombre de cada posición ("Pasado", "Presente"...), en el mismo orden que
 -- `cards`; "" en las que no tienen nombre y NULL si ninguna lo tiene.
 ALTER TABLE readings ADD COLUMN IF NOT EXISTS positions JSONB;
+
+-- Datos opcionales de cada persona. `key` es el nombre normalizado (ver
+-- lib/people.js) y la vincula con readings.person; solo el admin los ve.
+CREATE TABLE IF NOT EXISTS people
+(
+  key TEXT PRIMARY KEY,
+  birth_date DATE NOT NULL
+);

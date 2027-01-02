@@ -31,6 +31,7 @@ This is a Spanish-language tarot reading app (Next.js App Router, JS/JSX not TS)
 - `lib/db.js` exports a singleton `pg.Pool`, cached on `globalThis` in dev to survive HMR reloads. It also makes `DATE` columns come back as `"YYYY-MM-DD"` strings; display reading dates through `formatReadingDate` (`lib/readingDate.js`) so the day doesn't shift across timezones.
 - `db/schema.sql` is the full schema (Auth.js tables + `allowed_emails` + `readings`) and is run directly by `scripts/migrate.mjs` — there is no migration framework/history, just one cumulative file with `IF NOT EXISTS` guards.
 - Server components and API routes (`app/api/**/route.js`) query `pool` directly with parameterized SQL; there's no ORM or query-builder layer.
+- There is no person ID: `readings.person` is free text, and two names are the same person when `personKey` (`lib/people.js`) matches. The `people` table only holds the optional birth date under that key. `/api/people` (read, rename, merge) is admin-only because birth dates are private: never expose them, or arcana derived from them, to other users or on `/r/*`.
 - `lib/historyStore.js` is the client-side counterpart: thin `fetch()` wrappers (`saveReading`, `updateReading`, `deleteReading`, `fetchReadings`) called from client components to hit the `/api/readings*` routes.
 
 ### Reading/synthesis domain logic (`lib/reading.js`, `data/cards.js`, `data/connectors.js`)
