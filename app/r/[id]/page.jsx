@@ -1,6 +1,7 @@
 import pool from "../../../lib/db";
 import cards from "../../../data/cards";
 import { splitSynthesis } from "../../../lib/synthesisDisplay";
+import { formatReadingDate } from "../../../lib/readingDate";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
 import { SynthesisBlocks } from "../../../components/synthesis-blocks";
 import { LogoMark } from "../../../components/logo";
@@ -13,14 +14,10 @@ export const instant = false;
 
 async function fetchReading(id) {
   const { rows } = await pool.query(
-    "SELECT person, question, cards, synthesis, reading_date, created_at FROM readings WHERE id = $1",
+    "SELECT person, question, cards, positions, synthesis, reading_date, created_at FROM readings WHERE id = $1",
     [id]
   );
   return rows[0];
-}
-
-function shortDate(value) {
-  return new Date(value).toLocaleDateString("es", { day: "numeric", month: "short" });
 }
 
 export async function generateMetadata({ params }) {
@@ -28,7 +25,8 @@ export async function generateMetadata({ params }) {
   const reading = await fetchReading(id);
   if (!reading) return { title: "Lectura no encontrada" };
 
-  const title = `Lectura de tarot para ${reading.person} — ${shortDate(reading.reading_date ?? reading.created_at)}`;
+  const date = formatReadingDate(reading, "es", { day: "numeric", month: "short" });
+  const title = `Lectura de tarot para ${reading.person} — ${date}`;
   const description = reading.question || `Tirada de ${reading.cards.length} cartas.`;
   return {
     title,
@@ -56,7 +54,6 @@ export default async function SharedReadingPage({ params }) {
     const card = cards.find((c) => c.name === name) ?? { name, meaning: "" };
     return { ...card, name, reversed };
   });
-  const displayDate = reading.reading_date ?? reading.created_at;
   const { breakdown, summary } = splitSynthesis(reading.synthesis);
 
   return (
@@ -68,7 +65,7 @@ export default async function SharedReadingPage({ params }) {
       <p className="mb-4">
         <strong>{reading.person}</strong>{" "}
         <span className="text-muted-foreground">
-          {new Date(displayDate).toLocaleDateString("es", { dateStyle: "long" })}
+          {formatReadingDate(reading, "es", { dateStyle: "long" })}
         </span>
       </p>
       {reading.question && (
@@ -92,7 +89,7 @@ export default async function SharedReadingPage({ params }) {
                 </div>
               )}
               <CardHeader>
-                <p className="text-xs text-muted-foreground">#{i + 1}</p>
+                <p className="text-xs text-muted-foreground">{reading.positions?.[i] || `#${i + 1}`}</p>
                 <CardTitle className="text-ring">
                   {card.name}
                   {card.reversed && (

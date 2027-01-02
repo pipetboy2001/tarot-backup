@@ -6,8 +6,9 @@ Un lugar para registrar las tiradas de tarot que ya hiciste — con quién, qué
 
 ## Qué hace
 
-- **Historial de lecturas**: guardá persona, pregunta, cartas (derecho/invertidas) y la interpretación. Filtrá por persona.
-- **Tarot.Free (IA)**: tiradas generadas por la API externa [tarot.free](https://tarot.free), con interpretación automática.
+- **Historial de lecturas**: guardá persona, pregunta, cartas (derecho/invertidas), el nombre de cada posición ("Pasado", "Presente"...) y la interpretación. Filtrá por persona.
+- **Fichas de personas**: tocá un nombre en el historial para ver todas sus lecturas. El admin puede agregar su fecha de nacimiento (opcional y visible solo para admin) para ver su arcano personal y anual, y corregir o unir nombres repetidos.
+- **Numerología**: calcula el arcano personal (fecha de nacimiento) y el arcano anual (día y mes de nacimiento + año), con la suma paso a paso.
 - **Links para compartir**: cada lectura tiene una página pública de solo lectura (`/r/[id]`), con buena preview al pegarla en WhatsApp/Discord (imagen, título y descripción generados por lectura).
 - **Acceso por invitación**: login sin contraseña (magic link por correo), restringido a una lista de correos permitidos que gestiona el admin.
 
@@ -20,7 +21,7 @@ Un lugar para registrar las tiradas de tarot que ya hiciste — con quién, qué
 
 ## Stack
 
-Next.js (App Router) · React · Tailwind CSS · shadcn/ui (Base UI) · Postgres en [Neon](https://neon.tech) · Auth.js (next-auth v5, login por email) · [tarot.free](https://tarot.free) para interpretación con IA.
+Next.js (App Router) · React · Tailwind CSS · shadcn/ui (Base UI) · Postgres en [Neon](https://neon.tech) · Auth.js (next-auth v5, login por email).
 
 ## Desarrollo local
 
@@ -42,7 +43,6 @@ Abrí [http://localhost:3000](http://localhost:3000).
 | `AUTH_SECRET` | requerido por Auth.js |
 | `SEED_ADMIN_EMAIL` | correo que `migrate.mjs` agrega como admin |
 | `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | envío del magic link de login |
-| `TAROT_FREE_TOKEN` | token para la pestaña Tarot.Free (IA) |
 
 ## Deploy
 

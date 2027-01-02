@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import pool from "../../../lib/db";
+import { formatReadingDate } from "../../../lib/readingDate";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -13,10 +14,11 @@ export default async function Image({ params }) {
   const reading = rows[0];
   const person = reading?.person ?? "una persona";
   const cardCount = reading?.cards?.length ?? 0;
-  const date = new Date(reading?.reading_date ?? reading?.created_at ?? Date.now()).toLocaleDateString(
-    "es",
-    { day: "numeric", month: "long", year: "numeric" }
-  );
+  const date = formatReadingDate(reading ?? { created_at: Date.now() }, "es", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   return new ImageResponse(
     (

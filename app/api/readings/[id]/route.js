@@ -17,17 +17,25 @@ export async function PATCH(request, { params }) {
 
   const { id } = await params;
   const body = await request.json();
-  const { person, question, cards, synthesis, reading_date } = body;
+  const { person, question, cards, positions, synthesis, reading_date } = body;
   if (!person || !Array.isArray(cards) || cards.length === 0 || !synthesis) {
     return Response.json({ error: "Faltan campos requeridos" }, { status: 400 });
   }
 
   const { rows } = await pool.query(
     `UPDATE readings
-     SET person = $1, question = $2, cards = $3, synthesis = $4, reading_date = $5
-     WHERE id = $6
-     RETURNING id, person, question, cards, synthesis, reading_date, created_at`,
-    [person, question ?? null, JSON.stringify(cards), synthesis, reading_date || null, id]
+     SET person = $1, question = $2, cards = $3, positions = $4, synthesis = $5, reading_date = $6
+     WHERE id = $7
+     RETURNING id, person, question, cards, positions, synthesis, reading_date, created_at`,
+    [
+      person,
+      question ?? null,
+      JSON.stringify(cards),
+      positions ? JSON.stringify(positions) : null,
+      synthesis,
+      reading_date || null,
+      id,
+    ]
   );
   if (rows.length === 0) return Response.json({ error: "No encontrada" }, { status: 404 });
   return Response.json(rows[0]);

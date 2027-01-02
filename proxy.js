@@ -16,5 +16,6 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // cards/ queda afuera: los links compartidos (/r/*) muestran cartas sin sesión.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|cards/).*)"],
 };
