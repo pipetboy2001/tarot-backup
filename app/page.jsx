@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { toast } from "sonner";
-import { combineCards, runSelfChecks } from "../lib/reading";
+import { syncSynthesis, runSelfChecks } from "../lib/reading";
+import { formatReadingDate } from "../lib/readingDate";
 import { splitSynthesis } from "../lib/synthesisDisplay";
 import cards from "../data/cards";
 import { saveReading, fetchReadings, updateReading, deleteReading } from "../lib/historyStore";
@@ -10,11 +11,12 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import { Skeleton } from "../components/ui/skeleton";
 import { Checkbox } from "../components/ui/checkbox";
 import { SynthesisBlocks } from "../components/synthesis-blocks";
+import { Numerologia } from "../components/numerologia";
 import { LogoMark } from "../components/logo";
 import { CopyLinkButton } from "../components/copy-link-button";
 import {
@@ -60,10 +62,8 @@ import {
   LogOut,
   ShieldUser,
   Pencil,
-  Wand2,
   Plus,
   Minus,
-  Loader2,
   Check,
   Quote,
   RotateCcw,
@@ -72,7 +72,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-const TABS = ["Historial", "Tarot.Free (IA)"];
+const TABS = ["Historial", "Numerología"];
 
 export default function Home() {
   const { data: session } = useSession();
@@ -114,7 +114,7 @@ export default function Home() {
       </div>
 
       {tab === "Historial" && <Historial isAdmin={!!session?.user?.is_admin} />}
-      {tab === "Tarot.Free (IA)" && <LecturaIA />}
+      {tab === "Numerología" && <Numerologia />}
     </div>
   );
 }
@@ -194,165 +194,6 @@ function emptySlots(n) {
 
 function cardLabel({ card, reversed }) {
   return `${card.name}${reversed ? " (invertida)" : ""}`;
-}
-
-function LecturaIA() {
-  const [spreads, setSpreads] = useState(null);
-  const [spread, setSpread] = useState("");
-  const [person, setPerson] = useState("");
-  const [question, setQuestion] = useState("");
-  const [interpret, setInterpret] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/tarot/spreads")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.ok) {
-          setSpreads(data.spreads);
-          setSpread(data.spreads[0]?.slug || "");
-        } else {
-          setError(data.error || "No se pudo cargar la lista de tiradas.");
-        }
-      })
-      .catch(() => setError("No se pudo conectar con Tarot.Free."));
-  }, []);
-
-  const currentSpread = spreads?.find((s) => s.slug === spread);
-
-  function positionName(n) {
-    return currentSpread?.positions.find((p) => p.n === n)?.name || `Posición ${n}`;
-  }
-
-  async function tirar() {
-    setLoading(true);
-    setError("");
-    setResult(null);
-    setSaved(false);
-    try {
-      const res = await fetch("/api/tarot/reading", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spread, question, interpret, tier: "basic" }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(data.error === "insufficient_credits"
-          ? "No tienes créditos suficientes en Tarot.Free para este nivel."
-          : data.error || "No se pudo generar la lectura.");
-        return;
-      }
-      setResult(data);
-      const cardNames = data.cards.map(
-        (slot) => `${slot.card.name}${slot.reversed ? " (invertida)" : ""}`
-      );
-      await saveReading({
-        person: person || "Sin nombre",
-        question,
-        cards: cardNames,
-        synthesis: data.interpretation || `Tirada ${currentSpread?.name || spread} vía Tarot.Free.`,
-      });
-      setSaved(true);
-    } catch {
-      setError("No se pudo conectar con Tarot.Free.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardContent className="pt-6 flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="field">
-              <Label>Persona</Label>
-              <Input value={person} onChange={(e) => setPerson(e.target.value)} placeholder="¿Para quién?" />
-            </div>
-            <div className="field">
-              <Label>Pregunta</Label>
-              <Input value={question} onChange={(e) => setQuestion(e.target.value)} />
-            </div>
-            <div className="field">
-              <Label>Tirada</Label>
-              <Select value={spread} onValueChange={setSpread}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Elige una tirada">
-                    {(value) => spreads?.find((s) => s.slug === value)?.name ?? value}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {spreads?.map((s) => (
-                    <SelectItem key={s.slug} value={s.slug}>
-                      {s.name} ({s.card_count} {s.card_count === 1 ? "carta" : "cartas"})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={interpret} onCheckedChange={setInterpret} />
-              Generar interpretación con IA (nivel básico, gratis)
-            </label>
-            <Button onClick={tirar} disabled={loading || !spread}>
-              {loading ? <Loader2 className="animate-spin" /> : <Wand2 />}
-              {loading ? "Consultando Tarot.Free..." : "Hacer tirada"}
-            </Button>
-          </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          {saved && <p className="text-accent text-sm">✦ Guardado en el historial.</p>}
-        </CardContent>
-      </Card>
-
-      {result && (
-        <>
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
-            {result.cards.map((slot) => (
-              <Card key={slot.position} className="overflow-hidden pt-0">
-                <div className="aspect-[2/3] w-full bg-black/20">
-                  <img
-                    src={`https://tarot.free${slot.card.image}`}
-                    alt={slot.card.name}
-                    className={`h-full w-full object-contain ${slot.reversed ? "rotate-180" : ""}`}
-                  />
-                </div>
-                <CardHeader>
-                  <CardTitle className="text-ring text-base">{positionName(slot.position)}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-medium">
-                    {slot.card.name}
-                    {slot.reversed && <Badge variant="secondary" className="ml-2">invertida</Badge>}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {(slot.reversed ? slot.card.keywords_reversed : slot.card.keywords_upright)?.join(", ")}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          {result.interpretation && (
-            <Card className="border-l-4 border-l-accent">
-              <CardHeader>
-                <CardTitle>Interpretación de IA</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <SynthesisBlocks text={result.interpretation} question={question} />
-              </CardContent>
-            </Card>
-          )}
-          {typeof result.credits === "number" && (
-            <p className="text-xs text-muted-foreground">Créditos Tarot.Free restantes: {result.credits}</p>
-          )}
-        </>
-      )}
-    </div>
-  );
 }
 
 function parseCardName(raw) {
@@ -492,9 +333,7 @@ function Historial({ isAdmin }) {
       )}
       {filtered.map((r) => {
         const { breakdown, summary } = splitSynthesis(r.synthesis);
-        const displayDate = r.reading_date
-          ? new Date(r.reading_date).toLocaleDateString()
-          : new Date(r.created_at).toLocaleDateString();
+        const displayDate = formatReadingDate(r);
 
         return (
           <Card key={r.id}>
@@ -633,13 +472,17 @@ function Historial({ isAdmin }) {
   );
 }
 
+function slotCards(slots) {
+  return slots
+    .filter((s) => s.id)
+    .map((s) => ({ ...cards.find((c) => String(c.id) === s.id), reversed: s.reversed }));
+}
+
 function ReadingFormDialog({ reading, onClose, onSaved }) {
   const isNew = !reading?.id;
   const [person, setPerson] = useState(reading?.person ?? "");
   const [question, setQuestion] = useState(reading?.question ?? "");
-  const [date, setDate] = useState(
-    reading?.reading_date ? new Date(reading.reading_date).toISOString().slice(0, 10) : ""
-  );
+  const [date, setDate] = useState(reading?.reading_date ?? "");
   const initialSlots = (reading?.cards ?? [])
     .map((raw) => {
       const reversed = raw.endsWith(" (invertida)");
@@ -657,21 +500,21 @@ function ReadingFormDialog({ reading, onClose, onSaved }) {
   const [synthesis, setSynthesis] = useState(reading?.synthesis ?? "");
   const [error, setError] = useState("");
 
+  function changeSlots(next) {
+    setSlots(next);
+    setSynthesis(syncSynthesis(synthesis, slotCards(slots), slotCards(next)));
+  }
+
   function setCountAndResize(n) {
     const clamped = Math.min(Math.max(1, n), 10);
     setCount(clamped);
-    setSlots((prev) => {
-      const next = prev.slice(0, clamped);
-      while (next.length < clamped) next.push({ id: "", reversed: false });
-      return next;
-    });
+    const next = slots.slice(0, clamped);
+    while (next.length < clamped) next.push({ id: "", reversed: false });
+    changeSlots(next);
   }
 
   function updateSlot(index, patch) {
-    const next = slots.map((s, i) => (i === index ? { ...s, ...patch } : s));
-    setSlots(next);
-    const drawn = next.map((s) => cards.find((c) => String(c.id) === s.id)).filter(Boolean);
-    if (drawn.length > 0) setSynthesis(combineCards(drawn));
+    changeSlots(slots.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   }
 
   async function onSubmit(e) {

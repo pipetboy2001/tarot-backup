@@ -28,19 +28,18 @@ This is a Spanish-language tarot reading app (Next.js App Router, JS/JSX not TS)
 - `proxy.js` redirects unauthenticated requests to `/login`, except `/login`, `/api/auth/*`, and `/r/*` (public shared-reading links).
 
 ### Data layer
-- `lib/db.js` exports a singleton `pg.Pool`, cached on `globalThis` in dev to survive HMR reloads.
+- `lib/db.js` exports a singleton `pg.Pool`, cached on `globalThis` in dev to survive HMR reloads. It also makes `DATE` columns come back as `"YYYY-MM-DD"` strings; display reading dates through `formatReadingDate` (`lib/readingDate.js`) so the day doesn't shift across timezones.
 - `db/schema.sql` is the full schema (Auth.js tables + `allowed_emails` + `readings`) and is run directly by `scripts/migrate.mjs` — there is no migration framework/history, just one cumulative file with `IF NOT EXISTS` guards.
 - Server components and API routes (`app/api/**/route.js`) query `pool` directly with parameterized SQL; there's no ORM or query-builder layer.
 - `lib/historyStore.js` is the client-side counterpart: thin `fetch()` wrappers (`saveReading`, `updateReading`, `deleteReading`, `fetchReadings`) called from client components to hit the `/api/readings*` routes.
 
 ### Reading/synthesis domain logic (`lib/reading.js`, `data/cards.js`, `data/connectors.js`)
-- `data/cards.js` is the static 78-card deck (name, keywords, meaning).
-- `drawCards(n)` shuffles and draws `n` unique cards; `combineCards(drawn)` stitches a Spanish narrative synthesis by picking a connector template (from `data/connectors.js`) for each adjacent card pair, always ending with a sentence starting `"En conjunto, "`.
+- `data/cards.js` is the static 78-card deck (name, keywords, meaning, image). Card art lives in `public/cards/<slug>.webp` (public-domain 1909 Rider-Waite-Smith); `proxy.js` excludes `/cards/` from auth so shared links can show it.
+- `drawCards(n)` shuffles and draws `n` unique cards; `combineCards(drawn)` stitches a Spanish narrative synthesis by picking a connector template (from `data/connectors.js`) for each adjacent card pair, always ending with a sentence starting `"En conjunto, "`. Cards with `reversed: true` are narrated as blocked/excessive. `syncSynthesis` regenerates that text when cards change in the form, but never overwrites hand-written text.
 - `lib/synthesisDisplay.js`'s `splitSynthesis(text)` relies on that `"En conjunto, "` marker to split a stored synthesis back into per-pair breakdown + final summary for display. Free-text/AI-authored synthesis without the marker renders as summary-only with no breakdown — this is intentional, not a bug.
-- `lib/tarotFreeApi.js` wraps an external AI interpretation service ("tarot.free") used as an alternate reading source (`app/api/tarot/spreads`, `app/api/tarot/reading`), auth'd via `TAROT_FREE_TOKEN`. This is a separate reading pipeline from the local deck/synthesis logic above — don't conflate the two when editing reading behavior.
 
 ### Pages
-- `app/page.jsx` (client component): the main app — tabs between "Historial" (saved readings CRUD) and "Tarot.Free (IA)" (the external AI reading flow), using the shadcn/ui components under `components/ui/`.
+- `app/page.jsx` (client component): the main app — tabs between "Historial" (saved readings CRUD) and "Numerología" (`components/numerologia.jsx`, birth-date arcana computed client-side by `lib/numerology.js`), using the shadcn/ui components under `components/ui/`.
 - `app/r/[id]/page.jsx`: public read-only share page for a single reading (`export const instant = false` — explicitly opts out of static rendering since it must always hit the DB live).
 - `app/admin/page.jsx`: allow-listed-email management, gated client-side on `session.user.is_admin` (server-side enforcement is in the API route, not this page).
 
@@ -49,4 +48,4 @@ shadcn/ui (`components.json`: style `base-nova`, base color `neutral`, icon libr
 
 ### Neon-specific config
 - `neon.ts` / `.neon` configure branch-per-feature-branch TTL (non-default branches auto-expire after 7 days unless they already exist) — relevant if DB state seems to vanish on a feature branch.
-- Env vars (see `.env.local`, not committed): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `SMTP_HOST`/`PORT`/`USER`/`PASS`, `EMAIL_FROM`, `SEED_ADMIN_EMAIL`, `TAROT_FREE_TOKEN`, plus Neon branch metadata vars.
+- Env vars (see `.env.local`, not committed): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `SMTP_HOST`/`PORT`/`USER`/`PASS`, `EMAIL_FROM`, `SEED_ADMIN_EMAIL`, plus Neon branch metadata vars.
